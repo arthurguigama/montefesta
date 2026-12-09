@@ -4,8 +4,6 @@
 -- (pode rodar de novo sem problema: o script é idempotente)
 -- =====================================================================
 
-create extension if not exists pgcrypto;
-
 -- ---------------------------------------------------------------------
 -- TABELAS
 -- ---------------------------------------------------------------------
@@ -152,8 +150,10 @@ begin
     raise exception 'Seu plano permite até 3 pessoas.';
   end if;
   loop
-    v_codigo := upper(substr(translate(encode(gen_random_bytes(8), 'base64'), '+/=0O1Il', ''), 1, 8));
-    exit when char_length(v_codigo) = 8 and not exists (select 1 from convites where codigo = v_codigo);
+    -- 8 caracteres sem letras/números que confundem (0, O, 1, I, L)
+    select string_agg(substr('ABCDEFGHJKMNPQRSTUVWXYZ23456789', 1 + floor(random() * 31)::int, 1), '')
+      into v_codigo from generate_series(1, 8);
+    exit when not exists (select 1 from convites where codigo = v_codigo);
   end loop;
   insert into convites (empresa_id, codigo, papel) values (v_eid, v_codigo, p_papel);
   return v_codigo;
