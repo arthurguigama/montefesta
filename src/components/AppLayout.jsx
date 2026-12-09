@@ -12,10 +12,13 @@ function diasDeTeste(empresa) {
 
 const itensMenu = [
   { para: '/', rotulo: 'Acervo e orçamento', fim: true },
+  { para: '/pedidos', rotulo: 'Pedidos' },
+  { para: '/agenda', rotulo: 'Agenda' },
+  { para: '/pagamentos', rotulo: 'Pagamentos' },
   { para: '/equipe', rotulo: 'Equipe' },
   { para: '/empresa', rotulo: 'Minha loja' },
 ]
-const emBreve = ['Agenda', 'Pagamentos', 'Catálogo online', 'Relatórios']
+const emBreve = ['Catálogo online', 'Contratos', 'Relatórios']
 
 export default function AppLayout() {
   const { empresa, papel, user, sair } = useAuth()

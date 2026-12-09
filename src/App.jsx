@@ -10,6 +10,10 @@ import Comecar from './pages/Comecar'
 import Acervo from './pages/Acervo'
 import Equipe from './pages/Equipe'
 import Empresa from './pages/Empresa'
+import Pedidos from './pages/Pedidos'
+import PedidoDetalhe from './pages/PedidoDetalhe'
+import Agenda from './pages/Agenda'
+import Pagamentos from './pages/Pagamentos'
 
 // Só entra quem está logado E já faz parte de uma empresa
 function Protegida({ children }) {
@@ -51,6 +55,10 @@ export default function App() {
       />
       <Route element={<Protegida><AppLayout /></Protegida>}>
         <Route index element={<Acervo />} />
+        <Route path="pedidos" element={<Pedidos />} />
+        <Route path="pedidos/:id" element={<PedidoDetalhe />} />
+        <Route path="agenda" element={<Agenda />} />
+        <Route path="pagamentos" element={<Pagamentos />} />
         <Route path="equipe" element={<Equipe />} />
         <Route path="empresa" element={<Empresa />} />
       </Route>

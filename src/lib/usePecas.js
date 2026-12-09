@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { mensagemErro, supabase } from './supabase'
 
-const CAMPOS = 'id, nome, categoria, quantidade, custo, festas_retorno, margem_manutencao, alugueis, ativa, updated_at'
+const CAMPOS = 'id, nome, categoria, quantidade, custo, festas_retorno, margem_manutencao, alugueis, em_reparo, ativa, updated_at'
 
 export function usePecas(empresaId) {
   const [pecas, setPecas] = useState([])

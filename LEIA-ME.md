@@ -1,4 +1,4 @@
-# MontaFesta — Fase 1
+# MontaFesta — Fases 1 e 2
 
 Sistema para lojas de Pegue e Monte: várias lojas no mesmo sistema, cada uma vendo só os próprios dados.
 
@@ -10,11 +10,22 @@ Sistema para lojas de Pegue e Monte: várias lojas no mesmo sistema, cada uma ve
 - **Equipe**: até 3 pessoas por loja. O dono gera códigos de convite e escolhe o acesso: *Editor* (altera tudo) ou *Só consulta* (vê, mas não altera)
 - **Minha loja**: nome, WhatsApp e cidade; mostra a situação do teste
 
-Fica para as próximas fases: pedidos, agenda, pagamentos, catálogo online, contrato em PDF, relatórios e cobrança da assinatura.
+### Fase 2
+- **Reservar festa**: no orçamento, o botão *Reservar festa* vira um pedido numerado, com cliente, WhatsApp, datas e horários de retirada e devolução, e o sinal recebido
+- **Disponibilidade por data**: ao escolher a data da festa, cada peça mostra quantas estão livres e em qual pedido está reservada; a reserva avisa e bloqueia conflitos (dá para forçar com "Reservar mesmo assim")
+- **Pedidos**: lista com abas (em andamento, a receber, concluídos, cancelados) e busca
+- **Página do pedido**: cliente retirou → registrar devolução (com conferência peça por peça) → devolvido; editar, cancelar, reabrir; pagamentos parciais; botões de WhatsApp (confirmação, cobrança, lembrete de devolução)
+- **Peças em reparo**: o que volta com problema sai da disponibilidade até ser marcado como consertado
+- **Agenda**: retiradas e devoluções dos próximos 14 dias, com alertas de atrasos
+- **Pagamentos**: recebido no mês, festas do mês, o que falta receber e botão de cobrar
+- **Importar do app antigo**: além das peças, traz o histórico de pedidos
+
+Fica para as próximas fases: catálogo online, contrato em PDF, relatórios e cobrança da assinatura.
 
 ## Estrutura
 ```
-supabase/schema.sql      banco de dados completo (tabelas, segurança, funções)
+supabase/schema.sql      banco da fase 1 (lojas, equipe, acervo)
+supabase/fase2.sql       banco da fase 2 (pedidos, pagamentos, agenda) — rode depois do schema.sql
 src/pages/               telas (Entrar, Cadastro, Comecar, Acervo, Equipe, Empresa…)
 src/components/          peças de tela reutilizáveis (botões, modais, orçamento…)
 src/context/AuthContext  login e dados da loja da pessoa logada
@@ -30,7 +41,7 @@ O GitHub monta e publica o site sozinho (GitHub Pages, grátis). Você só preci
 
 **1. Supabase** (projeto novo, separado da Criativa)
 1. **New project** → nome `montafesta` → região São Paulo.
-2. **SQL Editor → New query** → cole o `supabase/schema.sql` → **Run**.
+2. **SQL Editor → New query** → cole o `supabase/schema.sql` → **Run**. Depois, numa nova query, o `supabase/fase2.sql` → **Run**.
 3. **Authentication → Sign In / Providers → Email**: deixe o cadastro **ligado** e **desligue Confirm email** (só para testar).
 4. **Authentication → URL Configuration**:
    - **Site URL**: `https://SEU-USUARIO.github.io/montafesta/`

@@ -1,4 +1,5 @@
 import { formatarData, formatarMoeda, numero, precoPorFesta } from '../lib/format'
+import { livres } from '../lib/useDisponibilidade'
 import { Botao, Campo, useToast } from './ui'
 
 export const ORCAMENTO_VAZIO = { cliente: '', data: '', itens: [], frete: '', montagem: '', ajuste: '' }
@@ -49,7 +50,7 @@ async function copiar(texto) {
   }
 }
 
-export default function PainelOrcamento({ orc, setOrc, pecas, empresa }) {
+export default function PainelOrcamento({ orc, setOrc, pecas, empresa, mapaDisp = {}, podeEditar = false, aoReservar }) {
   const toast = useToast()
   const t = calcularTotais(orc, pecas)
   const mudar = (campo) => (e) => setOrc((o) => ({ ...o, [campo]: e.target.value }))
@@ -87,11 +88,15 @@ export default function PainelOrcamento({ orc, setOrc, pecas, empresa }) {
         <div className="flex flex-col gap-2 border-y-2 border-rosa-200 py-4">
           {t.linhas.length === 0 ? (
             <p className="text-sm text-mudo text-center py-4">Nenhuma peça ainda. Toque em <strong>Incluir</strong> no acervo.</p>
-          ) : t.linhas.map((l) => (
-            <div key={l.pecaId} className="flex items-center gap-2 bg-rosa-50 rounded-xl px-3 py-2">
+          ) : t.linhas.map((l) => {
+            const disp = orc.data ? livres(l.peca, mapaDisp) : l.peca.quantidade - (l.peca.em_reparo || 0)
+            const conflito = l.qtd > disp
+            return (
+            <div key={l.pecaId} className={`flex items-center gap-2 rounded-xl px-3 py-2 ${conflito ? 'bg-red-50 border border-red-200' : 'bg-rosa-50'}`}>
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-bold line-clamp-2">{l.peca.nome}</p>
                 <p className="text-xs text-mudo">{formatarMoeda(l.unitario)} cada</p>
+                {conflito && <p className="text-xs font-bold text-erro">Só {disp} livre{disp === 1 ? '' : 's'}{orc.data ? ` em ${formatarData(orc.data)}` : ''}</p>}
               </div>
               <div className="flex items-center gap-1">
                 <button type="button" aria-label={`Menos ${l.peca.nome}`} onClick={() => alterarQtd(l.pecaId, -1)} className="w-11 h-11 rounded-xl bg-white border-2 border-rosa-200 font-bold">−</button>
@@ -100,7 +105,8 @@ export default function PainelOrcamento({ orc, setOrc, pecas, empresa }) {
               </div>
               <span className="w-20 text-right text-sm font-bold">{formatarMoeda(l.subtotal)}</span>
             </div>
-          ))}
+            )
+          })}
         </div>
 
         <div className="grid grid-cols-2 gap-3">
@@ -120,7 +126,8 @@ export default function PainelOrcamento({ orc, setOrc, pecas, empresa }) {
         </div>
 
         <div className="flex flex-col gap-2">
-          <Botao variante="whatsapp" onClick={abrirWhatsApp}>Enviar pelo WhatsApp</Botao>
+          {podeEditar && <Botao onClick={() => (t.linhas.length ? aoReservar(t) : toast('Inclua pelo menos uma peça.', 'erro'))}>Reservar festa</Botao>}
+          <Botao variante="whatsapp" onClick={abrirWhatsApp}>Enviar orçamento pelo WhatsApp</Botao>
           <Botao variante="secundario" onClick={copiarTexto}>Copiar texto</Botao>
         </div>
       </div>

@@ -1,10 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { usePecas } from '../lib/usePecas'
-import { CATEGORIAS, formatarMoeda, precoPorFesta, progressoRetorno } from '../lib/format'
+import { CATEGORIAS, formatarData, formatarMoeda, precoPorFesta, progressoRetorno } from '../lib/format'
+import { livres, useDisponibilidade } from '../lib/useDisponibilidade'
+import ModalPedido from '../components/ModalPedido'
 import { Aviso, Botao, Carregando, Modal, useToast } from '../components/ui'
 import ModalPeca from '../components/ModalPeca'
-import ModalImportar from '../components/ModalImportar'
+import ModalImportar, { converterPedidos } from '../components/ModalImportar'
+import { mensagemErro, supabase } from '../lib/supabase'
 import PainelOrcamento, { ORCAMENTO_VAZIO } from '../components/PainelOrcamento'
 
 // Orçamento em montagem fica salvo neste aparelho (vira pedido na fase 2)
@@ -21,7 +25,7 @@ function useOrcamento(empresaId) {
 
 export default function Acervo() {
   const { empresa, podeEditar } = useAuth()
-  const { pecas, carregando, erro, salvar, excluir, importar } = usePecas(empresa.id)
+  const { pecas, carregando, erro, salvar, excluir, importar, recarregar } = usePecas(empresa.id)
   const [orc, setOrc] = useOrcamento(empresa.id)
   const toast = useToast()
 
@@ -32,6 +36,9 @@ export default function Acervo() {
   const [excluindo, setExcluindo] = useState(null)
   const [importando, setImportando] = useState(false)
   const [apagando, setApagando] = useState(false)
+  const [reserva, setReserva] = useState(null) // dados iniciais do pedido
+  const navegar = useNavigate()
+  const { mapa } = useDisponibilidade(orc.data, orc.data)
 
   const categorias = useMemo(() => [...new Set([...CATEGORIAS, ...pecas.map((p) => p.categoria)])], [pecas])
   const filtradas = useMemo(() => {
@@ -48,11 +55,28 @@ export default function Acervo() {
   function incluir(peca) {
     const atual = orc.itens.find((i) => i.pecaId === peca.id)?.qtd ?? 0
     if (atual >= peca.quantidade) return toast(`Você só tem ${peca.quantidade} de "${peca.nome}".`, 'erro')
+    const disp = orc.data ? livres(peca, mapa) : peca.quantidade - (peca.em_reparo || 0)
+    if (atual >= disp) toast(`Atenção: "${peca.nome}" tem só ${disp} livre${disp === 1 ? '' : 's'}${orc.data ? ` em ${formatarData(orc.data)}` : ''}.`, 'erro')
     setOrc((o) => ({
       ...o,
       itens: atual ? o.itens.map((i) => (i.pecaId === peca.id ? { ...i, qtd: i.qtd + 1 } : i)) : [...o.itens, { pecaId: peca.id, qtd: 1 }],
     }))
     toast(`"${peca.nome}" incluída no orçamento.`)
+  }
+
+  function abrirReserva(totais) {
+    setReserva({
+      cliente_nome: orc.cliente, data_festa: orc.data,
+      frete: totais.frete || '', montagem: totais.montagem || '', ajuste: totais.ajuste ? Number(totais.ajuste.toFixed(2)) : '',
+      itens: totais.linhas.map((l) => ({ peca_id: l.pecaId, nome: l.peca.nome, quantidade: l.qtd, preco_unitario: Number(l.unitario.toFixed(2)) })),
+    })
+  }
+
+  async function consertada(peca) {
+    try {
+      await salvar({ id: peca.id, em_reparo: Math.max(0, (peca.em_reparo || 0) - 1) })
+      toast(`1 "${peca.nome}" voltou para o acervo.`)
+    } catch (err) { toast(err.message, 'erro') }
   }
 
   async function confirmarExclusao() {
@@ -82,7 +106,7 @@ export default function Acervo() {
         </div>
         {podeEditar && (
           <div className="flex flex-wrap gap-2">
-            <Botao variante="secundario" onClick={() => setImportando(true)}>Importar backup</Botao>
+            <Botao variante="secundario" onClick={() => setImportando(true)}>Importar do app antigo</Botao>
             <Botao onClick={() => setEditando({})}>+ Cadastrar peça</Botao>
           </div>
         )}
@@ -140,6 +164,21 @@ export default function Acervo() {
                       <h3 className="font-bold text-[17px] leading-snug">{p.nome}</h3>
                       <p className="text-sm text-mudo">Compra: <strong className="text-tinta-2">{formatarMoeda(p.custo)}</strong> · Estoque: <strong className="text-tinta-2">{p.quantidade} un.</strong></p>
                     </div>
+                    {p.em_reparo > 0 && (
+                      <div className="flex items-center justify-between gap-2 bg-red-50 border border-red-200 rounded-xl px-3 py-1.5">
+                        <span className="text-xs font-bold text-erro">{p.em_reparo} em reparo</span>
+                        {podeEditar && <button type="button" onClick={() => consertada(p)} className="min-h-11 text-xs font-bold text-roxo-700 px-1">Marcar 1 como consertada</button>}
+                      </div>
+                    )}
+                    {orc.data && (() => {
+                      const d = livres(p, mapa)
+                      return (
+                        <p className={`text-xs font-bold ${d > 0 ? 'text-verde-700' : 'text-erro'}`}>
+                          {d > 0 ? `${d} livre${d === 1 ? '' : 's'} em ${formatarData(orc.data)}` : `Indisponível em ${formatarData(orc.data)}`}
+                          {mapa[p.id] && <span className="block font-semibold text-mudo">Reservada: {mapa[p.id].pedidos}</span>}
+                        </p>
+                      )
+                    })()}
                     <div className="flex flex-col gap-1.5">
                       <div className="flex justify-between text-xs text-mudo">
                         <span>Retorno ({p.alugueis}/{p.festas_retorno} aluguéis)</span>
@@ -164,15 +203,33 @@ export default function Acervo() {
         </section>
 
         <div className={`w-full lg:w-[400px] lg:shrink-0 lg:sticky lg:top-6 ${aba === 'orcamento' ? 'block' : 'hidden lg:block'}`}>
-          <PainelOrcamento orc={orc} setOrc={setOrc} pecas={pecas} empresa={empresa} />
+          <PainelOrcamento orc={orc} setOrc={setOrc} pecas={pecas} empresa={empresa} mapaDisp={mapa} podeEditar={podeEditar} aoReservar={abrirReserva} />
         </div>
       </div>
 
       <ModalPeca aberto={editando !== null} peca={editando?.id ? editando : null} aoFechar={() => setEditando(null)}
         aoSalvar={async (dados) => { await salvar(dados); toast(dados.id ? 'Peça atualizada.' : 'Peça cadastrada!') }} />
 
-      <ModalImportar aberto={importando} aoFechar={() => setImportando(false)}
-        aoImportar={async (lista) => { await importar(lista); toast(`${lista.length} peças importadas!`) }} />
+      <ModalPedido aberto={!!reserva} inicial={reserva} pecas={pecas} aoFechar={() => setReserva(null)}
+        aoSalvar={(id) => { setReserva(null); setOrc(ORCAMENTO_VAZIO); toast('Festa reservada!'); navegar(`/pedidos/${id}`) }} />
+
+      <ModalImportar aberto={importando} acervoVazio={pecas.length === 0} aoFechar={() => setImportando(false)}
+        aoImportar={async ({ pecas: lista, json }) => {
+          if (lista.length) await importar(lista)
+          let n = 0
+          if (json) {
+            const { data: atuais, error } = await supabase.from('pecas').select('id, nome').eq('empresa_id', empresa.id)
+            if (error) throw new Error(mensagemErro(error))
+            const pedidos = converterPedidos(json, atuais)
+            if (pedidos.length) {
+              const r = await supabase.rpc('importar_pedidos', { p: pedidos })
+              if (r.error) throw new Error(mensagemErro(r.error))
+              n = r.data
+            }
+            await recarregar()
+          }
+          toast([lista.length && `${lista.length} peças`, n && `${n} pedidos`].filter(Boolean).join(' e ') + ' importados!')
+        }} />
 
       <Modal aberto={!!excluindo} aoFechar={() => setExcluindo(null)} titulo="Excluir peça?">
         <div className="flex flex-col gap-5">
