@@ -42,7 +42,7 @@ export default function Equipe() {
   }
 
   async function copiarConvite(c) {
-    const texto = `Oi! Você foi convidado(a) para a equipe da ${empresa.nome} no MontaFesta.\n1. Crie sua conta em ${urlDoApp('cadastro')}\n2. Em "Tenho um convite", digite o código: ${c.codigo}\n(O código vale até ${new Date(c.expira_em).toLocaleDateString('pt-BR')}.)`
+    const texto = `Oi! Você foi convidado(a) para a equipe da ${empresa.nome} no MontaFesta.\n1. Abra este link e crie sua conta: ${urlDoApp(`cadastro?convite=${c.codigo}`)}\n2. Na tela seguinte, toque em "Entrar na loja".\nCódigo do convite: ${c.codigo}\n(O código vale até ${new Date(c.expira_em).toLocaleDateString('pt-BR')}.)`
     try { await navigator.clipboard.writeText(texto); toast('Convite copiado! Envie pelo WhatsApp.') } catch { toast(`Código: ${c.codigo}`) }
   }
 

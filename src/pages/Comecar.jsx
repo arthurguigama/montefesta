@@ -6,11 +6,12 @@ import { mensagemErro, supabase } from '../lib/supabase'
 
 export default function Comecar() {
   const { user, recarregar, sair } = useAuth()
-  const [modo, setModo] = useState('criar')
+  const guardado = (() => { try { return localStorage.getItem('mf_convite') || '' } catch { return '' } })()
+  const [modo, setModo] = useState(guardado ? 'convite' : 'criar')
   const [nome, setNome] = useState('')
   const [whatsapp, setWhatsapp] = useState('')
   const [cidade, setCidade] = useState('')
-  const [codigo, setCodigo] = useState('')
+  const [codigo, setCodigo] = useState(guardado)
   const [erro, setErro] = useState('')
   const [enviando, setEnviando] = useState(false)
 
@@ -29,6 +30,7 @@ export default function Comecar() {
     setEnviando(true)
     const { error } = await supabase.rpc('aceitar_convite', { p_codigo: codigo })
     if (error) { setEnviando(false); return setErro(mensagemErro(error)) }
+    try { localStorage.removeItem('mf_convite') } catch { /* ok */ }
     await recarregar()
   }
 
